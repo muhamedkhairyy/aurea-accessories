@@ -84,3 +84,11 @@ body {
 .animate-purchase-pop {
   animation: purchase-pop 6s ease-in-out forwards;
 }
+
+/* Hide scrollbars on horizontal carousels (still scrollable by touch, wheel and arrows) */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

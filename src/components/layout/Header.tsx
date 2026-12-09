@@ -108,6 +108,9 @@ export default function Header() {
 
           {/* Desktop Navigation Links */}
           <nav className="hidden md:flex items-center gap-8 text-sm font-bold uppercase tracking-wider text-[#111111]">
+            <Link href="/custom" className="text-[#C9A227] hover:text-[#111111] transition-colors">
+              {t.nav_custom}
+            </Link>
             <button
               onClick={() => scrollToSection("bestsellers")}
               className="hover:text-[#C9A227] transition-colors cursor-pointer"
@@ -240,6 +243,14 @@ export default function Header() {
             </div>
 
             <nav className="flex flex-col gap-6 text-base font-bold uppercase tracking-wider">
+              <Link
+                href="/custom"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-between text-left text-[#C9A227] hover:text-[#111111] border-b border-[#E4E4E7] pb-2 transition-colors"
+              >
+                <span>{t.nav_custom}</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
               <button
                 onClick={() => scrollToSection("bestsellers")}
                 className="flex items-center justify-between text-left hover:text-[#C9A227] border-b border-[#E4E4E7] pb-2 transition-colors cursor-pointer"

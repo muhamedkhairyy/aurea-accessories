@@ -8,6 +8,7 @@ export const translations = {
     nav_reviews: "Reviews",
     nav_faq: "FAQ",
     nav_about: "Our Story",
+    nav_custom: "Design Yours",
     search_placeholder: "Search pieces...",
     help_chat: "Need Help? Chat on TikTok",
 
@@ -128,6 +129,15 @@ export const translations = {
     about_val3_title: "Affordable Shine",
     about_val3_desc: "Direct-to-consumer luxury. High value, no retail markups.",
     about_btn: "Explore The Collection",
+
+    // Customer review screenshots
+    reviews_tag: "Real Messages",
+    reviews_title: "What Our Customers Say",
+    reviews_subtitle: "Unedited messages from our customers after their orders arrived.",
+    reviews_open: "View review",
+    reviews_close: "Close",
+    reviews_prev: "Previous review",
+    reviews_next: "Next review",
 
     // Social Proof
     social_tag: "Customer Love",
@@ -281,6 +291,7 @@ export const translations = {
     nav_reviews: "التقييمات",
     nav_faq: "الأسئلة الشائعة",
     nav_about: "قصتنا",
+    nav_custom: "صمّمي قلادتك",
     search_placeholder: "ابحثي عن القطع...",
     help_chat: "تحتاجين مساعدة؟ تواصلي معنا على تيك توك",
 
@@ -391,6 +402,15 @@ export const translations = {
     about_val3_title: "لمعان بأسعار معقولة",
     about_val3_desc: "فخامة مباشرة من المصنع إليك. قيمة عالية بدون هوامش ربح المتاجر.",
     about_btn: "استكشفي التشكيلة",
+
+    // Customer review screenshots
+    reviews_tag: "رسائل حقيقية",
+    reviews_title: "آراء عملائنا",
+    reviews_subtitle: "رسائل حقيقية من عملائنا بعد استلام طلباتهم، بدون أي تعديل.",
+    reviews_open: "عرض التقييم",
+    reviews_close: "إغلاق",
+    reviews_prev: "التقييم السابق",
+    reviews_next: "التقييم التالي",
 
     // Social Proof
     social_tag: "حب العملاء",

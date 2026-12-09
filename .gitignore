@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Uncropped customer chat screenshots (contain phone numbers and addresses) — never commit or serve
+/review-originals

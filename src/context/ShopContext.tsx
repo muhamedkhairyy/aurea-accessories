@@ -4,6 +4,22 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { fetchCatalog } from "@/utils/catalog";
 import { fetchHero, type HeroContent } from "@/utils/hero";
 import { fetchCategoriesSection, type CategoriesSection } from "@/utils/categories-section";
+import { fetchReviewsSection, type ReviewsSection } from "@/utils/reviews-section";
+import {
+  addCustomLine,
+  customLineCount,
+  isLine,
+  removeCustomLine as withoutCustomLine,
+  replaceCustomLine,
+  repriceCustomLines,
+  setCustomPreviewUrl,
+  setCustomQuantity,
+  syncCart,
+  type CustomLineInput,
+} from "@/utils/cart-lines";
+import { customTitle, newId, type CustomLine } from "@/features/custom-necklace/cart";
+import { MAX_CUSTOM_LINES } from "@/features/custom-necklace/pricing";
+import type { NecklaceSpec } from "@/features/custom-necklace/types";
 
 // A color the shopper can pick (shown as a swatch); `image` is its own photo, or "" to use the product image
 export interface ProductColor {
@@ -37,6 +53,7 @@ export interface CartItem {
   quantity: number;
   selectedVariant: string;
   selectedColor?: string; // "" or missing when the product has no colors
+  custom?: CustomLine; // set on custom necklace lines only (identified by custom.lineId, never by product id)
 }
 
 interface ShopContextType {
@@ -45,6 +62,7 @@ interface ShopContextType {
   categoryName: (key: string) => string;
   hero: HeroContent | null;
   categoriesSection: CategoriesSection | null;
+  reviewsSection: ReviewsSection | null;
   cart: CartItem[];
   wishlist: string[];
   lastAdded: { product: Product; color: string; at: number } | null; // drives the "added to bag" toast
@@ -62,6 +80,13 @@ interface ShopContextType {
   updateQuantity: (productId: string, quantity: number, variant: string, color?: string) => void;
   toggleWishlist: (productId: string) => void;
   clearCart: () => void;
+  // Custom necklace lines (see utils/cart-lines.ts). addCustomToCart returns false when the bag already holds the most designs allowed.
+  addCustomToCart: (input: CustomLineInput) => boolean;
+  updateCustomLine: (lineId: string, input: CustomLineInput) => void;
+  removeCustomLine: (lineId: string) => void;
+  updateCustomQuantity: (lineId: string, quantity: number) => void;
+  setCustomLinePreviewUrl: (lineId: string, previewUrl: string) => void;
+  repriceCustom: (priceOf: (spec: NecklaceSpec) => number) => void;
   refreshProducts: () => Promise<void>;
   cartTotal: number;
   cartCount: number;
@@ -82,25 +107,7 @@ function keepIdentity(prev: Product[], incoming: Product[]): Product[] {
   });
 }
 
-// One bag line per product + variant + color
-const isLine = (item: CartItem, productId: string, variant: string, color = "") =>
-  item.product.id === productId && item.selectedVariant === variant && (item.selectedColor ?? "") === color;
-
-// Keep saved cart lines in step with the live catalog: fresh price/details, capped to stock, removed if gone
-function syncCart(cart: CartItem[], products: Product[]): CartItem[] {
-  const next = cart.flatMap((item) => {
-    const live = products.find((p) => p.id === item.product.id);
-    if (!live || live.stock <= 0) return [];
-    // The picked color was removed from the product (or the line predates colors): drop it rather than guess
-    // Matched case-insensitively like the API; a renamed-case color takes the live spelling
-    const liveColor = live.colors.find((c) => c.name.toLowerCase() === (item.selectedColor ?? "").toLowerCase());
-    if (live.colors.length > 0 && !liveColor) return [];
-    const selectedColor = liveColor?.name ?? item.selectedColor;
-    const quantity = Math.min(item.quantity, live.stock);
-    return [live === item.product && quantity === item.quantity && selectedColor === item.selectedColor ? item : { ...item, product: live, quantity, selectedColor }];
-  });
-  return next.length === cart.length && next.every((item, i) => item === cart[i]) ? cart : next;
-}
+// Bag line matching (isLine) and catalog sync (syncCart) live in utils/cart-lines.ts
 
 // Dashboard data loaded on the server, so the first render already shows the live catalog
 export interface InitialShopData {
@@ -108,6 +115,7 @@ export interface InitialShopData {
   categories: ShopCategory[];
   hero: HeroContent | null;
   categoriesSection: CategoriesSection | null;
+  reviewsSection: ReviewsSection | null;
 }
 
 export function ShopProvider({ children, initial }: { children: React.ReactNode; initial?: InitialShopData }) {
@@ -120,6 +128,9 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
   const heroJsonRef = useRef(initial?.hero ? JSON.stringify(initial.hero) : "");
   const [categoriesSection, setCategoriesSection] = useState<CategoriesSection | null>(initial?.categoriesSection ?? null);
   const categoriesJsonRef = useRef(initial?.categoriesSection ? JSON.stringify(initial.categoriesSection) : "");
+  // null until the dashboard answers — CustomerReviews then falls back to the screenshots bundled in public/reviews
+  const [reviewsSection, setReviewsSection] = useState<ReviewsSection | null>(initial?.reviewsSection ?? null);
+  const reviewsJsonRef = useRef(initial?.reviewsSection ? JSON.stringify(initial.reviewsSection) : "");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [lastAdded, setLastAdded] = useState<ShopContextType["lastAdded"]>(null);
@@ -189,6 +200,14 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
           setCategoriesSection(next);
         })
         .catch((e) => console.warn("Could not load categories section from dashboard", e));
+      fetchReviewsSection()
+        .then((next) => {
+          const json = JSON.stringify(next);
+          if (json === reviewsJsonRef.current) return;
+          reviewsJsonRef.current = json;
+          setReviewsSection(next);
+        })
+        .catch((e) => console.warn("Could not load reviews section from dashboard", e));
     };
     load();
     const timer = setInterval(() => {
@@ -320,6 +339,35 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
     setCart([]);
   };
 
+  // ---------- custom necklace lines ----------
+
+  const addCustomToCart = (input: CustomLineInput) => {
+    if (customLineCount(cart) >= MAX_CUSTOM_LINES) return false;
+    const lineId = newId();
+    setCart((prev) => addCustomLine(prev, input, lineId));
+    if (typeof window !== "undefined") {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({ ecommerce: null });
+      window.dataLayer.push({
+        event: "add_to_cart",
+        ecommerce: { currency: "EGP", value: input.price, items: [{ item_id: `custom-${input.spec.kind}-necklace`, item_name: customTitle(input.spec, "en"), price: input.price, quantity: 1 }] },
+      });
+    }
+    // The toast shows the design photo and its name in the shopper's language
+    setLastAdded({
+      product: { id: lineId, name: customTitle(input.spec, language), category: "custom", price: input.price, oldPrice: 0, rating: 0, reviewsCount: 0, image: input.preview, description: "", stock: 1, variants: [], colors: [] },
+      color: "",
+      at: Date.now(),
+    });
+    return true;
+  };
+
+  const updateCustomLine = (lineId: string, input: CustomLineInput) => setCart((prev) => replaceCustomLine(prev, lineId, input));
+  const removeCustomLine = (lineId: string) => setCart((prev) => withoutCustomLine(prev, lineId));
+  const updateCustomQuantity = (lineId: string, quantity: number) => setCart((prev) => setCustomQuantity(prev, lineId, quantity));
+  const setCustomLinePreviewUrl = (lineId: string, previewUrl: string) => setCart((prev) => setCustomPreviewUrl(prev, lineId, previewUrl));
+  const repriceCustom = useCallback((priceOf: (spec: NecklaceSpec) => number) => setCart((prev) => repriceCustomLines(prev, priceOf)), []);
+
   // Localized display name of a category key (Arabic falls back to English)
   const categoryName = (key: string) => {
     const c = categories.find((x) => x.key === key);
@@ -337,6 +385,7 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
         categoryName,
         hero,
         categoriesSection,
+        reviewsSection,
         cart,
         wishlist,
         lastAdded,
@@ -354,6 +403,12 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
         updateQuantity,
         toggleWishlist,
         clearCart,
+        addCustomToCart,
+        updateCustomLine,
+        removeCustomLine,
+        updateCustomQuantity,
+        setCustomLinePreviewUrl,
+        repriceCustom,
         refreshProducts,
         cartTotal,
         cartCount,

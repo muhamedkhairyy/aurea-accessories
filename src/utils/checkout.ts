@@ -198,6 +198,12 @@ const SERVER_MESSAGES_AR: [RegExp, (...m: string[]) => string][] = [
   [/^Enter the amount you transferred$/, () => "اكتبي المبلغ الذي حوّلتِه"],
   [/^The transfer must be at least EGP ([\d.]+)$/, (_, min) => `الحد الأدنى للتحويل ${min} ج.م`],
   [/^The transfer amount can't be more than the order total$/, () => "المبلغ المحوَّل أكبر من إجمالي الطلب"],
+  // Custom necklaces
+  [/^Invalid custom design: /, () => "أحد تصاميم القلادات في سلتك غير صالح. عدّليه وحاولي مرة أخرى."],
+  [/^An order can include up to (\d+) custom designs$/, (_, n) => `يمكن أن يحتوي الطلب على ${n} تصاميم خاصة كحد أقصى`],
+  [/^You can order up to (\d+) of one custom design$/, (_, n) => `يمكنك طلب ${n} قطع كحد أقصى من التصميم الواحد`],
+  [/^Design preview must be /, () => "تعذّر رفع صورة التصميم. حاولي مرة أخرى."],
+  [/^Too many uploads/, () => "محاولات كثيرة. حاولي مرة أخرى بعد قليل."],
 ];
 
 const arGovernorate = (en: string) => DEFAULT_GOVERNORATES.find((g) => g.name.en === en)?.name.ar ?? en;

@@ -4,6 +4,8 @@ import React from "react";
 import Hero from "@/components/sections/Hero";
 import Categories from "@/components/sections/Categories";
 import BestSellers from "@/components/sections/BestSellers";
+import CustomerReviews from "@/components/sections/CustomerReviews";
+import CustomNecklacePromo from "@/features/custom-necklace/ui/CustomNecklacePromo";
 
 // Home page sections; Header, Footer and the shop provider live in the (shop) layout
 export default function Storefront() {
@@ -12,6 +14,8 @@ export default function Storefront() {
       <Hero />
       <Categories />
       <BestSellers />
+      <CustomNecklacePromo />
+      <CustomerReviews />
       {/* <PromoBanner /> */}
       {/* <WhyChooseUs /> */}
       {/*  <Collections />

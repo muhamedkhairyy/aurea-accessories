@@ -22,6 +22,10 @@ import PaymentProofUpload from "@/components/cart/PaymentProofUpload";
 import ProductMaterials from "@/components/ui/ProductMaterials";
 import { translations } from "@/utils/translations";
 import { localizeServerError } from "@/utils/checkout";
+import { customCharmLabels, customDetails, customTitle } from "@/features/custom-necklace/cart";
+import { orderItem, uploadCustomPreviews } from "@/features/custom-necklace/checkout";
+import { useCustomPricing } from "@/features/custom-necklace/hooks/useCustomPricing";
+import { priceDesign } from "@/features/custom-necklace/pricing";
 
 const inputClass =
   "w-full rounded-lg border bg-white px-4 py-3 text-sm outline-none transition-all focus:border-[#C9A227] focus:ring-1 focus:ring-[#C9A227]";
@@ -49,7 +53,20 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 export default function CartPage() {
-  const { cart, updateQuantity, removeFromCart, cartTotal, cartCount, clearCart, refreshProducts, language } = useShop();
+  const {
+    cart,
+    updateQuantity,
+    removeFromCart,
+    cartTotal,
+    cartCount,
+    clearCart,
+    refreshProducts,
+    language,
+    updateCustomQuantity,
+    removeCustomLine,
+    setCustomLinePreviewUrl,
+    repriceCustom,
+  } = useShop();
   const ar = language === "ar";
   const t = translations[language];
 
@@ -67,6 +84,12 @@ export default function CartPage() {
       .then(setConfig)
       .catch((e) => console.warn("Could not load checkout config; using built-in shipping fees", e));
   }, []);
+
+  // Custom necklaces are priced by the dashboard: show its live prices (it charges them anyway)
+  const { pricing: customPricing, live: customPricingLive } = useCustomPricing();
+  useEffect(() => {
+    if (customPricingLive) repriceCustom((spec) => priceDesign(spec, customPricing).total);
+  }, [customPricing, customPricingLive, repriceCustom]);
 
   const shippingFee = shippingFeeFor(config, formData.governorate);
   const total = cartTotal + (shippingFee ?? 0);
@@ -95,6 +118,8 @@ export default function CartPage() {
     setCheckoutStep("loading");
     let order: PlacedOrder;
     try {
+      // Custom necklace photos go to the dashboard's image storage first; the order refers to them by URL
+      const previewUrls = await uploadCustomPreviews(cart, setCustomLinePreviewUrl);
       // Creates the order in the Aurèa dashboard, which re-checks prices, stock, shipping, the transfer and the screenshot
       const res = await fetch(`${DASHBOARD_API_URL}/api/orders`, {
         method: "POST",
@@ -107,12 +132,7 @@ export default function CartPage() {
             city: formData.city.trim(),
             address: formData.address.trim(),
           },
-          items: cart.map((item) => ({
-            productId: item.product.id,
-            variant: item.selectedVariant,
-            color: item.selectedColor || undefined, // omitted for products without colors
-            quantity: item.quantity,
-          })),
+          items: cart.map((item) => orderItem(item, previewUrls)),
           shippingFee,
           transferAmount: transfer,
           paymentProof: paymentProof.dataUrl,
@@ -203,7 +223,9 @@ export default function CartPage() {
     );
   }
 
-  const lineKey = (item: (typeof cart)[number]) => `${item.product.id}-${item.selectedVariant}-${item.selectedColor ?? ""}`;
+  const lineKey = (item: (typeof cart)[number]) =>
+    item.custom ? `custom-${item.custom.lineId}` : `${item.product.id}-${item.selectedVariant}-${item.selectedColor ?? ""}`;
+  const lineName = (item: (typeof cart)[number]) => (item.custom ? customTitle(item.custom.spec, language) : item.product.name);
   const busy = checkoutStep === "loading";
 
   return (
@@ -235,20 +257,46 @@ export default function CartPage() {
               {/* Items */}
               <div className="divide-y divide-[#F5F5F5] rounded-2xl border border-[#E4E4E7] bg-white px-4 sm:px-6">
                 {cart.map((item) => {
-                  const img = colorImage(item.product, item.selectedColor);
-                  const href = `/product/${item.product.id}${item.selectedColor ? `?color=${encodeURIComponent(item.selectedColor)}` : ""}`;
+                  const custom = item.custom;
+                  const img = custom ? custom.preview || item.product.image : colorImage(item.product, item.selectedColor);
+                  // A custom design opens back in the builder for editing
+                  const href = custom
+                    ? `/custom?edit=${encodeURIComponent(custom.lineId)}`
+                    : `/product/${item.product.id}${item.selectedColor ? `?color=${encodeURIComponent(item.selectedColor)}` : ""}`;
+                  const setQuantity = (quantity: number) =>
+                    custom ? updateCustomQuantity(custom.lineId, quantity) : updateQuantity(item.product.id, quantity, item.selectedVariant, item.selectedColor);
+                  const remove = () => (custom ? removeCustomLine(custom.lineId) : removeFromCart(item.product.id, item.selectedVariant, item.selectedColor));
                   return (
                     <div key={lineKey(item)} className="flex gap-4 py-5">
                       <Link href={href} className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-lg border border-[#F5F5F5] bg-[#F5F5F5] sm:h-28 sm:w-28">
-                        <Image src={img} alt={item.product.name} fill sizes="112px" className="object-cover" unoptimized={!isOptimizable(img)} />
+                        <Image src={img} alt={lineName(item)} fill sizes="112px" className="object-cover" unoptimized={!isOptimizable(img)} />
                       </Link>
 
                       <div className="flex flex-1 flex-col justify-between">
                         <div>
                           <div className="flex justify-between gap-2 text-sm font-semibold">
-                            <Link href={href} className="line-clamp-2 font-serif hover:text-[#C9A227] sm:text-base">{item.product.name}</Link>
+                            <Link href={href} dir="auto" className="line-clamp-2 font-serif hover:text-[#C9A227] sm:text-base">{lineName(item)}</Link>
                             <span className="whitespace-nowrap">{formatPrice(item.product.price * item.quantity, language)}</span>
                           </div>
+                          {custom ? (
+                            <div className="mt-1 space-y-0.5 text-xs text-[#71717A]">
+                              {custom.spec.kind === "charm" && (
+                                <p dir="ltr" className={`flex flex-wrap gap-x-1.5 ${ar ? "justify-end" : ""}`}>
+                                  {customCharmLabels(custom.spec, language).flatMap((label, i) => [
+                                    ...(i > 0 ? [<span key={`dot-${i}`} aria-hidden>·</span>] : []),
+                                    <span key={i} dir="auto">{label}</span>,
+                                  ])}
+                                </p>
+                              )}
+                              {customDetails(custom.spec, language).map((line) => (
+                                <p key={line} dir="auto">{line}</p>
+                              ))}
+                              <Link href={href} className="inline-block pt-0.5 font-semibold text-[#8a6d12] underline underline-offset-2 hover:text-[#111111]">
+                                {ar ? "تعديل التصميم" : "Edit design"}
+                              </Link>
+                            </div>
+                          ) : (
+                          <>
                           <p className="mt-1 flex items-center gap-1.5 text-xs text-[#71717A]">
                             {item.selectedColor && (
                               <>
@@ -262,13 +310,15 @@ export default function CartPage() {
                             <span>{optionLabel(item.selectedVariant, language)}</span>
                           </p>
                           <ProductMaterials materials={productMaterials(item.product)} language={language} variant="compact" />
+                          </>
+                          )}
                           <p className="mt-1 text-xs text-[#71717A]">{formatPrice(item.product.price, language)} {t.each}</p>
                         </div>
 
                         <div className="mt-3 flex items-center justify-between text-xs">
                           <div className="flex items-center rounded-full border border-[#E4E4E7] bg-white px-2 py-1">
                             <button
-                              onClick={() => updateQuantity(item.product.id, item.quantity - 1, item.selectedVariant, item.selectedColor)}
+                              onClick={() => setQuantity(item.quantity - 1)}
                               className="p-1 transition-colors hover:text-[#C9A227]"
                               aria-label={t.decrease_qty}
                             >
@@ -276,7 +326,7 @@ export default function CartPage() {
                             </button>
                             <span className="w-7 text-center font-medium">{item.quantity}</span>
                             <button
-                              onClick={() => updateQuantity(item.product.id, item.quantity + 1, item.selectedVariant, item.selectedColor)}
+                              onClick={() => setQuantity(item.quantity + 1)}
                               className="p-1 transition-colors hover:text-[#C9A227]"
                               aria-label={t.increase_qty}
                             >
@@ -284,7 +334,7 @@ export default function CartPage() {
                             </button>
                           </div>
                           <button
-                            onClick={() => removeFromCart(item.product.id, item.selectedVariant, item.selectedColor)}
+                            onClick={remove}
                             className="flex items-center gap-1 p-1 text-[#71717A] transition-colors hover:text-[#EF4444]"
                             aria-label={t.remove_item}
                           >
@@ -438,8 +488,8 @@ export default function CartPage() {
                 {cart.map((item) => (
                   <li key={lineKey(item)}>
                     <div className="flex justify-between gap-2">
-                      <span className="line-clamp-1">
-                        {item.quantity} × {item.product.name}
+                      <span className="line-clamp-1" dir="auto">
+                        {item.quantity} × {lineName(item)}
                       </span>
                       <span className="whitespace-nowrap font-semibold text-[#111111]">{formatPrice(item.product.price * item.quantity, language)}</span>
                     </div>

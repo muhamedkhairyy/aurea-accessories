@@ -3,6 +3,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   reactCompiler: true,
+  turbopack: {
+    resolveAlias: {
+      // harfbuzzjs (custom necklace builder) imports Node's "module" only when running in Node.js
+      module: { browser: "./src/features/custom-necklace/geometry/node-module-stub.ts" },
+    },
+  },
   images: {
     remotePatterns: [
       {
