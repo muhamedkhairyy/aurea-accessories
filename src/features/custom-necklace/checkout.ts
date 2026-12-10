@@ -2,6 +2,7 @@
 // first, and the order then carries only the photo's URL with the exact design spec.
 import type { CartItem } from "@/context/ShopContext";
 import { DASHBOARD_API_URL } from "@/utils/catalog";
+import { boxCount, boxesOf } from "@/features/gift-box/gift-boxes";
 
 async function uploadPreview(dataUrl: string): Promise<string> {
   const res = await fetch(`${DASHBOARD_API_URL}/api/custom/previews`, {
@@ -41,5 +42,7 @@ export function orderItem(item: CartItem, previewUrls: Map<string, string>) {
     variant: item.selectedVariant,
     color: item.selectedColor || undefined, // omitted for products without colors
     quantity: item.quantity,
+    // Gift boxes by color, e.g. { pink: 1, black: 2 }; re-priced by the dashboard
+    giftBoxes: boxCount(boxesOf(item)) > 0 ? boxesOf(item) : undefined,
   };
 }

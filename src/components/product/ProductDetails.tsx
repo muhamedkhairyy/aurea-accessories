@@ -11,6 +11,8 @@ import ColorSwatches from "@/components/ui/ColorSwatches";
 import ProductMaterials from "@/components/ui/ProductMaterials";
 import { productMaterials } from "@/utils/materials";
 import { translations } from "@/utils/translations";
+import GiftBoxPicker from "@/features/gift-box/GiftBoxPicker";
+import { boxCount, capBoxes, findGiftBox, type BoxCounts } from "@/features/gift-box/gift-boxes";
 
 export default function ProductDetails({ id, initialColor }: { id: string; initialColor: string }) {
   const { products, language } = useShop();
@@ -41,7 +43,7 @@ export default function ProductDetails({ id, initialColor }: { id: string; initi
 }
 
 function ProductView({ product, initialColor }: { product: Product; initialColor: string }) {
-  const { products, addToCart, wishlist, toggleWishlist, categoryName, language } = useShop();
+  const { products, addToCart, wishlist, toggleWishlist, categoryName, language, giftBoxes } = useShop();
   const router = useRouter();
   const ar = language === "ar";
   const t = translations[language];
@@ -49,6 +51,7 @@ function ProductView({ product, initialColor }: { product: Product; initialColor
   const [selectedVariant, setSelectedVariant] = useState(product.variants[0] || "Standard");
   const [pickedColor, setPickedColor] = useState(initialColor);
   const [quantity, setQuantity] = useState(1);
+  const [pickedBoxes, setPickedBoxes] = useState<BoxCounts>({});
 
   // Fall back to the first color if the picked one disappears in a catalog refresh
   const has = (name: string) => product.colors.some((c) => c.name === name);
@@ -61,12 +64,16 @@ function ProductView({ product, initialColor }: { product: Product; initialColor
   const image = colorImage(product, selectedColor);
   const maxQty = Math.max(product.stock, 1);
   const qty = Math.min(quantity, maxQty);
+  // Gift boxes by color: colors the dashboard stops offering are dropped, and never more boxes than pieces
+  const offered = Object.fromEntries(Object.entries(pickedBoxes).filter(([key]) => findGiftBox(giftBoxes, key)));
+  const boxes = capBoxes(offered, qty);
+  const total = product.price * qty + boxCount(boxes) * (giftBoxes?.price ?? 0);
 
   const related = products.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4);
 
-  const handleAdd = () => addToCart(product, qty, variant, selectedColor);
+  const handleAdd = () => addToCart(product, qty, variant, selectedColor, boxes);
   const handleBuyNow = () => {
-    addToCart(product, qty, variant, selectedColor);
+    addToCart(product, qty, variant, selectedColor, boxes);
     router.push("/cart");
   };
 
@@ -203,6 +210,10 @@ function ProductView({ product, initialColor }: { product: Product; initialColor
                 </button>
               </div>
             </div>
+
+            {!soldOut && giftBoxes?.enabled && giftBoxes.boxes.length > 0 && (
+              <GiftBoxPicker config={giftBoxes} boxes={boxes} onChange={setPickedBoxes} pieces={qty} language={language} />
+            )}
           </div>
 
           {/* CTAs */}
@@ -232,7 +243,7 @@ function ProductView({ product, initialColor }: { product: Product; initialColor
                 onClick={handleBuyNow}
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-[#111111] py-3.5 text-sm font-semibold text-white shadow-lg transition-all hover:bg-[#C9A227]"
               >
-                {ar ? `اشتري الآن - ${formatPrice(product.price * qty, language)}` : `Buy Now - ${formatPrice(product.price * qty, language)}`}
+                {ar ? `اشتري الآن - ${formatPrice(total, language)}` : `Buy Now - ${formatPrice(total, language)}`}
               </button>
             )}
           </div>

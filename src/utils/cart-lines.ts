@@ -5,10 +5,27 @@ import type { CartItem, Product } from "@/context/ShopContext";
 import { customProduct, newId, type CustomLine } from "@/features/custom-necklace/cart";
 import { MAX_CUSTOM_LINES, MAX_CUSTOM_QUANTITY } from "@/features/custom-necklace/pricing";
 import type { NecklaceSpec } from "@/features/custom-necklace/types";
+import { addBoxes, boxesOf, withBoxes } from "@/features/gift-box/gift-boxes";
 
-// One bag line per product + variant + color (catalog lines only)
+// One bag line per product + variant + color (catalog lines only); its gift boxes ride along on the line
 export const isLine = (item: CartItem, productId: string, variant: string, color = "") =>
   !item.custom && item.product.id === productId && item.selectedVariant === variant && (item.selectedColor ?? "") === color;
+
+// Bags saved when a gift box color made its own line can hold the same product twice: merge those lines
+// (pieces and boxes add up)
+export function mergeDuplicateLines(cart: CartItem[]): CartItem[] {
+  const out: CartItem[] = [];
+  for (const item of cart) {
+    const i = item.custom ? -1 : out.findIndex((o) => isLine(o, item.product.id, item.selectedVariant, item.selectedColor ?? ""));
+    if (i < 0) {
+      out.push(item);
+      continue;
+    }
+    const merged = { ...out[i], quantity: out[i].quantity + item.quantity };
+    out[i] = withBoxes(merged, addBoxes(boxesOf(out[i]), boxesOf(item)));
+  }
+  return out.length === cart.length ? cart : out;
+}
 
 // Keep saved cart lines in step with the live catalog: fresh price/details, capped to stock, removed if gone.
 // Custom lines aren't catalog products, so they pass through untouched.

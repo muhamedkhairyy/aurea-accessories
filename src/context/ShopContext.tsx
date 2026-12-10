@@ -9,6 +9,7 @@ import {
   addCustomLine,
   customLineCount,
   isLine,
+  mergeDuplicateLines,
   removeCustomLine as withoutCustomLine,
   replaceCustomLine,
   repriceCustomLines,
@@ -20,6 +21,17 @@ import {
 import { customTitle, newId, type CustomLine } from "@/features/custom-necklace/cart";
 import { MAX_CUSTOM_LINES } from "@/features/custom-necklace/pricing";
 import type { NecklaceSpec } from "@/features/custom-necklace/types";
+import {
+  addBoxes,
+  boxCount,
+  boxesOf,
+  fetchGiftBoxes,
+  giftBoxTotal,
+  syncGiftBoxes,
+  withBoxes,
+  type BoxCounts,
+  type GiftBoxConfig,
+} from "@/features/gift-box/gift-boxes";
 
 // A color the shopper can pick (shown as a swatch); `image` is its own photo, or "" to use the product image
 export interface ProductColor {
@@ -53,6 +65,9 @@ export interface CartItem {
   quantity: number;
   selectedVariant: string;
   selectedColor?: string; // "" or missing when the product has no colors
+  giftBoxes?: BoxCounts; // gift boxes for this line by color, e.g. { pink: 1, black: 2 }; at most `quantity` in all
+  giftBox?: string; // older bags: a single box color (read through boxesOf, replaced by giftBoxes on change)
+  giftBoxQuantity?: number;
   custom?: CustomLine; // set on custom necklace lines only (identified by custom.lineId, never by product id)
 }
 
@@ -63,6 +78,7 @@ interface ShopContextType {
   hero: HeroContent | null;
   categoriesSection: CategoriesSection | null;
   reviewsSection: ReviewsSection | null;
+  giftBoxes: GiftBoxConfig | null; // null until the dashboard answers
   cart: CartItem[];
   wishlist: string[];
   lastAdded: { product: Product; color: string; at: number } | null; // drives the "added to bag" toast
@@ -75,9 +91,11 @@ interface ShopContextType {
   setSelectedCategory: (category: string) => void;
   sortBy: string;
   setSortBy: (sort: string) => void;
-  addToCart: (product: Product, quantity?: number, variant?: string, color?: string) => void;
+  addToCart: (product: Product, quantity?: number, variant?: string, color?: string, giftBoxes?: BoxCounts) => void;
   removeFromCart: (productId: string, variant: string, color?: string) => void;
   updateQuantity: (productId: string, quantity: number, variant: string, color?: string) => void;
+  // Sets how many boxes of one color a line has; 0 takes that color off (the product stays)
+  setGiftBoxQuantity: (productId: string, variant: string, color: string, boxColor: string, boxes: number) => void;
   toggleWishlist: (productId: string) => void;
   clearCart: () => void;
   // Custom necklace lines (see utils/cart-lines.ts). addCustomToCart returns false when the bag already holds the most designs allowed.
@@ -131,6 +149,8 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
   // null until the dashboard answers — CustomerReviews then falls back to the screenshots bundled in public/reviews
   const [reviewsSection, setReviewsSection] = useState<ReviewsSection | null>(initial?.reviewsSection ?? null);
   const reviewsJsonRef = useRef(initial?.reviewsSection ? JSON.stringify(initial.reviewsSection) : "");
+  const [giftBoxes, setGiftBoxes] = useState<GiftBoxConfig | null>(null);
+  const giftBoxesJsonRef = useRef("");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [lastAdded, setLastAdded] = useState<ShopContextType["lastAdded"]>(null);
@@ -208,6 +228,16 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
           setReviewsSection(next);
         })
         .catch((e) => console.warn("Could not load reviews section from dashboard", e));
+      fetchGiftBoxes()
+        .then((next) => {
+          const json = JSON.stringify(next);
+          if (json === giftBoxesJsonRef.current) return;
+          giftBoxesJsonRef.current = json;
+          setGiftBoxes(next);
+          // A box the dashboard stopped offering leaves the bag (its product stays)
+          setCart((prev) => syncGiftBoxes(prev, next));
+        })
+        .catch((e) => console.warn("Could not load gift boxes from dashboard", e));
     };
     load();
     const timer = setInterval(() => {
@@ -231,7 +261,7 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
     const savedWishlist = localStorage.getItem("aurea_wishlist");
     if (savedCart) {
       try {
-        setCart(JSON.parse(savedCart));
+        setCart(mergeDuplicateLines(JSON.parse(savedCart)));
       } catch (e) {
         console.error(e);
       }
@@ -264,7 +294,7 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
     document.documentElement.lang = language;
   }, [language]);
 
-  const addToCart = (product: Product, quantity = 1, variant?: string, color?: string) => {
+  const addToCart = (product: Product, quantity = 1, variant?: string, color?: string, giftBoxes: BoxCounts = {}) => {
     if (product.stock <= 0) return;
     const selectedVariant = variant || product.variants[0] || "Standard";
     const selectedColor = product.colors.some((c) => c.name === color) ? color! : product.colors[0]?.name ?? "";
@@ -275,13 +305,13 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
       const addable = Math.min(quantity, product.stock - inBag);
       if (addable <= 0) return prev;
 
-      const existingIndex = prev.findIndex((item) => isLine(item, product.id, selectedVariant, selectedColor));
-
-      if (existingIndex > -1) {
-        return prev.map((item, i) => (i === existingIndex ? { ...item, quantity: item.quantity + addable } : item));
+      // Pieces and boxes add up when the same line is already in the bag (never more boxes than pieces)
+      const existing = prev.find((item) => isLine(item, product.id, selectedVariant, selectedColor));
+      if (existing) {
+        const merged = withBoxes({ ...existing, quantity: existing.quantity + addable }, addBoxes(boxesOf(existing), giftBoxes));
+        return prev.map((item) => (item === existing ? merged : item));
       }
-
-      return [...prev, { product, quantity: addable, selectedVariant, selectedColor }];
+      return [...prev, withBoxes({ product, quantity: addable, selectedVariant, selectedColor }, giftBoxes)];
     });
     
     // Google Tag Manager - GA4 add_to_cart event
@@ -325,7 +355,24 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
         .filter((item) => item.product.id === productId && item !== target)
         .reduce((n, item) => n + item.quantity, 0);
       const capped = Math.min(quantity, Math.max(target.product.stock - otherVariants, 1));
-      return prev.map((item) => (item === target ? { ...item, quantity: capped } : item));
+      // Fewer pieces than boxes: the boxes come down too
+      const next = Object.keys(boxesOf(target)).length ? withBoxes({ ...target, quantity: capped }, boxesOf(target)) : { ...target, quantity: capped };
+      return prev.map((item) => (item === target ? next : item));
+    });
+  };
+
+  const setGiftBoxQuantity = (productId: string, variant: string, color: string, boxColor: string, boxes: number) => {
+    setCart((prev) => {
+      const target = prev.find((item) => isLine(item, productId, variant, color));
+      if (!target) return prev;
+      const current = boxesOf(target);
+      const count = Math.max(0, Math.floor(boxes));
+      // No room for another box: one per piece at most
+      if (count > (current[boxColor] ?? 0) && boxCount(current) >= target.quantity) return prev;
+      const others = { ...current };
+      delete others[boxColor];
+      const next = withBoxes(target, count ? { ...current, [boxColor]: count } : others);
+      return prev.map((item) => (item === target ? next : item));
     });
   };
 
@@ -374,7 +421,8 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
     return (language === "ar" && c?.name.ar) || c?.name.en || key;
   };
 
-  const cartTotal = cart.reduce((total, item) => total + item.product.price * item.quantity, 0);
+  // Includes the gift boxes picked for each line
+  const cartTotal = cart.reduce((total, item) => total + item.product.price * item.quantity + giftBoxTotal(item, giftBoxes), 0);
   const cartCount = cart.reduce((count, item) => count + item.quantity, 0);
 
   return (
@@ -386,6 +434,7 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
         hero,
         categoriesSection,
         reviewsSection,
+        giftBoxes,
         cart,
         wishlist,
         lastAdded,
@@ -401,6 +450,7 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
         addToCart,
         removeFromCart,
         updateQuantity,
+        setGiftBoxQuantity,
         toggleWishlist,
         clearCart,
         addCustomToCart,

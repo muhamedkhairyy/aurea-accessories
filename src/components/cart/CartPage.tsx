@@ -26,6 +26,7 @@ import { customCharmLabels, customDetails, customTitle } from "@/features/custom
 import { orderItem, uploadCustomPreviews } from "@/features/custom-necklace/checkout";
 import { useCustomPricing } from "@/features/custom-necklace/hooks/useCustomPricing";
 import { priceDesign } from "@/features/custom-necklace/pricing";
+import { boxCount, boxesOf, findGiftBox, giftBoxTotal } from "@/features/gift-box/gift-boxes";
 
 const inputClass =
   "w-full rounded-lg border bg-white px-4 py-3 text-sm outline-none transition-all focus:border-[#C9A227] focus:ring-1 focus:ring-[#C9A227]";
@@ -66,6 +67,8 @@ export default function CartPage() {
     removeCustomLine,
     setCustomLinePreviewUrl,
     repriceCustom,
+    giftBoxes,
+    setGiftBoxQuantity,
   } = useShop();
   const ar = language === "ar";
   const t = translations[language];
@@ -225,6 +228,15 @@ export default function CartPage() {
 
   const lineKey = (item: (typeof cart)[number]) =>
     item.custom ? `custom-${item.custom.lineId}` : `${item.product.id}-${item.selectedVariant}-${item.selectedColor ?? ""}`;
+  // The line's price including its gift boxes
+  const lineTotal = (item: (typeof cart)[number]) => item.product.price * item.quantity + giftBoxTotal(item, giftBoxes);
+  // The line's boxes the store still offers: [box, count] per color
+  const lineBoxes = (item: (typeof cart)[number]) =>
+    Object.entries(boxesOf(item)).flatMap(([key, n]) => {
+      const box = findGiftBox(giftBoxes, key);
+      return box ? [{ box, n }] : [];
+    });
+  const boxName = (box: { name: { en: string; ar: string } }) => (ar ? `علبة هدية ${box.name.ar}` : `${box.name.en} gift box`);
   const lineName = (item: (typeof cart)[number]) => (item.custom ? customTitle(item.custom.spec, language) : item.product.name);
   const busy = checkoutStep === "loading";
 
@@ -264,8 +276,15 @@ export default function CartPage() {
                     ? `/custom?edit=${encodeURIComponent(custom.lineId)}`
                     : `/product/${item.product.id}${item.selectedColor ? `?color=${encodeURIComponent(item.selectedColor)}` : ""}`;
                   const setQuantity = (quantity: number) =>
-                    custom ? updateCustomQuantity(custom.lineId, quantity) : updateQuantity(item.product.id, quantity, item.selectedVariant, item.selectedColor);
-                  const remove = () => (custom ? removeCustomLine(custom.lineId) : removeFromCart(item.product.id, item.selectedVariant, item.selectedColor));
+                    custom
+                      ? updateCustomQuantity(custom.lineId, quantity)
+                      : updateQuantity(item.product.id, quantity, item.selectedVariant, item.selectedColor);
+                  const remove = () =>
+                    custom ? removeCustomLine(custom.lineId) : removeFromCart(item.product.id, item.selectedVariant, item.selectedColor);
+                  // Only changes this line's boxes; the product stays in the bag
+                  const setBoxes = (boxColor: string, n: number) =>
+                    setGiftBoxQuantity(item.product.id, item.selectedVariant, item.selectedColor ?? "", boxColor, n);
+                  const boxesFull = boxCount(boxesOf(item)) >= item.quantity;
                   return (
                     <div key={lineKey(item)} className="flex gap-4 py-5">
                       <Link href={href} className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-lg border border-[#F5F5F5] bg-[#F5F5F5] sm:h-28 sm:w-28">
@@ -276,7 +295,7 @@ export default function CartPage() {
                         <div>
                           <div className="flex justify-between gap-2 text-sm font-semibold">
                             <Link href={href} dir="auto" className="line-clamp-2 font-serif hover:text-[#C9A227] sm:text-base">{lineName(item)}</Link>
-                            <span className="whitespace-nowrap">{formatPrice(item.product.price * item.quantity, language)}</span>
+                            <span className="whitespace-nowrap">{formatPrice(lineTotal(item), language)}</span>
                           </div>
                           {custom ? (
                             <div className="mt-1 space-y-0.5 text-xs text-[#71717A]">
@@ -313,6 +332,41 @@ export default function CartPage() {
                           </>
                           )}
                           <p className="mt-1 text-xs text-[#71717A]">{formatPrice(item.product.price, language)} {t.each}</p>
+                          {giftBoxes && lineBoxes(item).length > 0 && (
+                            <ul className="mt-2 space-y-1.5 text-xs text-[#71717A]">
+                              {lineBoxes(item).map(({ box, n }) => (
+                                <li key={box.key} className="flex flex-wrap items-center gap-2">
+                                  <span className="relative h-7 w-7 flex-shrink-0 overflow-hidden rounded-md border border-[#F5F5F5] bg-[#F5F5F5]">
+                                    <Image src={box.image} alt="" fill sizes="28px" className="object-cover" />
+                                  </span>
+                                  <span>
+                                    {boxName(box)}
+                                    {" · "}
+                                    {giftBoxes.price > 0 ? `${n} × ${formatPrice(giftBoxes.price, language)}` : ar ? "مجاناً" : "Free"}
+                                  </span>
+                                  {/* − at 1 takes this box color off; the product stays. At most one box per piece in all */}
+                                  <span className="flex items-center rounded-full border border-[#E4E4E7] bg-white px-1.5 py-0.5">
+                                    <button
+                                      onClick={() => setBoxes(box.key, n - 1)}
+                                      className="p-0.5 transition-colors hover:text-[#C9A227]"
+                                      aria-label={n > 1 ? (ar ? `علبة ${box.name.ar} أقل` : `Fewer ${box.name.en} boxes`) : ar ? `إزالة علبة ${box.name.ar}` : `Remove ${box.name.en} box`}
+                                    >
+                                      <Minus className="h-3 w-3" />
+                                    </button>
+                                    <span className="w-5 text-center font-medium text-[#111111]">{n}</span>
+                                    <button
+                                      onClick={() => setBoxes(box.key, n + 1)}
+                                      disabled={boxesFull}
+                                      className="p-0.5 transition-colors hover:text-[#C9A227] disabled:opacity-30"
+                                      aria-label={ar ? `علبة ${box.name.ar} أكثر` : `More ${box.name.en} boxes`}
+                                    >
+                                      <Plus className="h-3 w-3" />
+                                    </button>
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                         </div>
 
                         <div className="mt-3 flex items-center justify-between text-xs">
@@ -491,8 +545,11 @@ export default function CartPage() {
                       <span className="line-clamp-1" dir="auto">
                         {item.quantity} × {lineName(item)}
                       </span>
-                      <span className="whitespace-nowrap font-semibold text-[#111111]">{formatPrice(item.product.price * item.quantity, language)}</span>
+                      <span className="whitespace-nowrap font-semibold text-[#111111]">{formatPrice(lineTotal(item), language)}</span>
                     </div>
+                    {lineBoxes(item).map(({ box, n }) => (
+                      <p key={box.key} dir="auto">+ {n} × {boxName(box)}</p>
+                    ))}
                     <ProductMaterials materials={productMaterials(item.product)} language={language} variant="compact" />
                   </li>
                 ))}
