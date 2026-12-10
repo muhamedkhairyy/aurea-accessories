@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { Gift, Minus, Plus } from "lucide-react";
 import { formatPrice } from "@/utils/catalog";
-import { boxCount, type BoxCounts, type GiftBoxConfig } from "./gift-boxes";
+import { boxCount, boxImageOptimizable, type BoxCounts, type GiftBoxConfig } from "./gift-boxes";
 
 // Product page: "Add gift boxes" — any mix of the colors the dashboard offers, e.g. 1 pink + 2 black,
 // up to one box per piece in all
@@ -69,7 +69,7 @@ export default function GiftBoxPicker({
                   aria-label={ar ? `علبة ${name}` : `${name} box`}
                   className="absolute inset-0 disabled:cursor-not-allowed"
                 >
-                  <Image src={box.image} alt="" fill sizes="120px" className="object-cover" />
+                  <Image src={box.image} alt="" fill sizes="120px" className="object-cover" unoptimized={!boxImageOptimizable(box.image)} />
                 </button>
                 {n > 0 && (
                   <span className="pointer-events-none absolute end-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#C9A227] px-1 text-[11px] font-bold text-white transition-opacity group-hover:opacity-0 group-focus-within:opacity-0">

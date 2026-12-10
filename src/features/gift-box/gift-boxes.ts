@@ -1,13 +1,13 @@
 // Gift boxes a shopper can add to a product: any mix of colors, up to one box per piece in all. The dashboard decides which colors are
-// offered and their price (aurea-dashboard/src/gift-boxes.js) and re-prices every box when an order is placed.
-// The photos ship with the storefront in public/box.
+// offered, their photos and their price (aurea-dashboard/src/gift-boxes.js) and re-prices every box when an order is placed.
+// The four original photos ship with the storefront in public/box; boxes added later are uploaded from the dashboard.
 import type { CartItem } from "@/context/ShopContext";
-import { DASHBOARD_API_URL } from "@/utils/catalog";
+import { DASHBOARD_API_URL, resolveImage } from "@/utils/catalog";
 
 export interface GiftBox {
   key: string;
   name: { en: string; ar: string };
-  image: string; // storefront path, e.g. /box/pinkBox.jpeg
+  image: string; // storefront path (e.g. /box/pinkBox.jpeg) or a full URL of a photo uploaded from the dashboard
 }
 
 export interface GiftBoxConfig {
@@ -20,8 +20,13 @@ export async function fetchGiftBoxes(): Promise<GiftBoxConfig> {
   const res = await fetch(`${DASHBOARD_API_URL}/api/gift-boxes/config`, { cache: "no-store" });
   if (!res.ok) throw new Error(`Gift box request failed (${res.status})`);
   const data: GiftBoxConfig = await res.json();
-  return { enabled: data.enabled === true, price: Number(data.price) || 0, boxes: Array.isArray(data.boxes) ? data.boxes : [] };
+  // Uploaded photos come back as /uploads/… paths on the dashboard (or Blob storage URLs)
+  const boxes = Array.isArray(data.boxes) ? data.boxes.map((b) => ({ ...b, image: resolveImage(b.image) })) : [];
+  return { enabled: data.enabled === true, price: Number(data.price) || 0, boxes };
 }
+
+// next/image only resizes the storefront's own photos; uploaded ones are shown as they are
+export const boxImageOptimizable = (src: string) => src.startsWith("/");
 
 export const findGiftBox = (config: GiftBoxConfig | null, key: string | undefined) =>
   key ? config?.boxes.find((b) => b.key === key) ?? null : null;

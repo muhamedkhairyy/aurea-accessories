@@ -26,7 +26,7 @@ import { customCharmLabels, customDetails, customTitle } from "@/features/custom
 import { orderItem, uploadCustomPreviews } from "@/features/custom-necklace/checkout";
 import { useCustomPricing } from "@/features/custom-necklace/hooks/useCustomPricing";
 import { priceDesign } from "@/features/custom-necklace/pricing";
-import { boxCount, boxesOf, findGiftBox, giftBoxTotal } from "@/features/gift-box/gift-boxes";
+import { boxCount, boxImageOptimizable, boxesOf, findGiftBox, giftBoxTotal } from "@/features/gift-box/gift-boxes";
 
 const inputClass =
   "w-full rounded-lg border bg-white px-4 py-3 text-sm outline-none transition-all focus:border-[#C9A227] focus:ring-1 focus:ring-[#C9A227]";
@@ -337,7 +337,7 @@ export default function CartPage() {
                               {lineBoxes(item).map(({ box, n }) => (
                                 <li key={box.key} className="flex flex-wrap items-center gap-2">
                                   <span className="relative h-7 w-7 flex-shrink-0 overflow-hidden rounded-md border border-[#F5F5F5] bg-[#F5F5F5]">
-                                    <Image src={box.image} alt="" fill sizes="28px" className="object-cover" />
+                                    <Image src={box.image} alt="" fill sizes="28px" className="object-cover" unoptimized={!boxImageOptimizable(box.image)} />
                                   </span>
                                   <span>
                                     {boxName(box)}
