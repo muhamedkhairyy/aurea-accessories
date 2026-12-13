@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Playfair_Display, Inter } from "next/font/google";
 import Script from "next/script";
+import MetaPixel, { MetaPixelNoScript } from "@/components/analytics/MetaPixel";
 import "./globals.css";
 
 const playfair = Playfair_Display({
@@ -47,7 +48,10 @@ export default function RootLayout({
             style={{ display: "none", visibility: "hidden" }}
           />
         </noscript>
+        <MetaPixelNoScript />
         {children}
+        {/* Meta Pixel: PageView on every route; shop events come from lib/fpixel.ts */}
+        <MetaPixel />
       </body>
       {/* Google Tag Manager */}
       <Script

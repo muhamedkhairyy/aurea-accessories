@@ -26,6 +26,17 @@ cd ../aurea-dashboard && npm start
 
 The dashboard's API URL defaults to `http://localhost:4000` in development and `https://admin.aureaaccessories.com` in production builds. Override it with `NEXT_PUBLIC_DASHBOARD_API_URL` in `.env.local`. The shop has no built-in catalog: if the dashboard isn't running, no products are shown and checkout shows an error.
 
+### Meta Pixel
+
+Set `NEXT_PUBLIC_FACEBOOK_PIXEL_ID` (the numeric pixel ID from Meta Events Manager) in `.env.local` and in the Vercel project's environment variables. Without it the pixel isn't loaded and every tracking call is a no-op. The loader is `src/components/analytics/MetaPixel.tsx` (PageView on every route); events are sent through `src/lib/fpixel.ts`:
+
+| Event | Where | Value |
+| --- | --- | --- |
+| `ViewContent` | Product page (`components/product/ProductDetails.tsx`) | product price |
+| `AddToCart` | `addToCart` / `addCustomToCart` in `context/ShopContext.tsx` | price × quantity |
+| `InitiateCheckout` | "Proceed to checkout" in `components/cart/CartPage.tsx` | bag subtotal |
+| `Purchase` | After the dashboard accepts the order, in `CartPage.tsx` | order total incl. shipping, `eventID` = `order-<id>` |
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

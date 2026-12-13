@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { fetchCatalog } from "@/utils/catalog";
+import * as fpixel from "@/lib/fpixel";
 import { fetchHero, type HeroContent } from "@/utils/hero";
 import { fetchCategoriesSection, type CategoriesSection } from "@/utils/categories-section";
 import { fetchReviewsSection, type ReviewsSection } from "@/utils/reviews-section";
@@ -335,6 +336,16 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
       });
     }
 
+    fpixel.event("AddToCart", {
+      currency: fpixel.CURRENCY,
+      value: product.price * quantity,
+      content_ids: [product.id],
+      content_name: product.name,
+      content_category: product.category,
+      content_type: "product",
+      contents: [{ id: product.id, quantity, item_price: product.price }],
+    });
+
     // Confirm with a toast that links to the cart page
     setLastAdded({ product, color: selectedColor, at: Date.now() });
   };
@@ -400,6 +411,16 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
         ecommerce: { currency: "EGP", value: input.price, items: [{ item_id: `custom-${input.spec.kind}-necklace`, item_name: customTitle(input.spec, "en"), price: input.price, quantity: 1 }] },
       });
     }
+    const customId = `custom-${input.spec.kind}-necklace`;
+    fpixel.event("AddToCart", {
+      currency: fpixel.CURRENCY,
+      value: input.price,
+      content_ids: [customId],
+      content_name: customTitle(input.spec, "en"),
+      content_category: "custom",
+      content_type: "product",
+      contents: [{ id: customId, quantity: 1, item_price: input.price }],
+    });
     // The toast shows the design photo and its name in the shopper's language
     setLastAdded({
       product: { id: lineId, name: customTitle(input.spec, language), category: "custom", price: input.price, oldPrice: 0, rating: 0, reviewsCount: 0, image: input.preview, description: "", stock: 1, variants: [], colors: [] },

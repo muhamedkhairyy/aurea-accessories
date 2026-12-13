@@ -21,6 +21,8 @@ import { productMaterials } from "@/utils/materials";
 import PaymentProofUpload from "@/components/cart/PaymentProofUpload";
 import ProductMaterials from "@/components/ui/ProductMaterials";
 import { translations } from "@/utils/translations";
+import * as fpixel from "@/lib/fpixel";
+import type { CartItem } from "@/context/ShopContext";
 import { localizeServerError } from "@/utils/checkout";
 import { customCharmLabels, customDetails, customTitle } from "@/features/custom-necklace/cart";
 import { orderItem, uploadCustomPreviews } from "@/features/custom-necklace/checkout";
@@ -43,6 +45,24 @@ interface PlacedOrder {
   total: number;
   payment: { transferAmount: number; proofUrl: string };
 }
+
+// Bag lines as Meta Pixel contents; custom necklaces use the same ids as the GTM events
+const pixelContents = (cart: CartItem[]): fpixel.PixelContent[] =>
+  cart.map((item) => ({
+    id: item.custom ? `custom-${item.custom.spec.kind}-necklace` : item.product.id,
+    quantity: item.quantity,
+    item_price: item.product.price,
+  }));
+
+const pixelCart = (cart: CartItem[]) => {
+  const contents = pixelContents(cart);
+  return {
+    contents,
+    content_ids: [...new Set(contents.map((c) => c.id))],
+    content_type: "product" as const,
+    num_items: contents.reduce((n, c) => n + c.quantity, 0),
+  };
+};
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
@@ -155,6 +175,9 @@ export default function CartPage() {
       refreshProducts(); // pick up any stock change that caused the failure
       return;
     }
+
+    // The dashboard's total (items, gift boxes and shipping) is what the order is worth; once per order id
+    fpixel.purchase(order.id, { currency: fpixel.CURRENCY, value: order.total, ...pixelCart(cart) });
 
     refreshProducts(); // stock just went down
     setPlacedOrder(order);
@@ -604,7 +627,10 @@ export default function CartPage() {
               <button
                 key="checkout"
                 type="button"
-                onClick={() => setCheckoutStep("form")}
+                onClick={() => {
+                  fpixel.event("InitiateCheckout", { currency: fpixel.CURRENCY, value: cartTotal, ...pixelCart(cart) });
+                  setCheckoutStep("form");
+                }}
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-[#111111] py-3.5 text-sm font-semibold tracking-wide text-white shadow-lg transition-all hover:bg-[#C9A227]"
               >
                 <Lock className="h-4 w-4" />

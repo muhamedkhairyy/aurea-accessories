@@ -1,7 +1,9 @@
-export {};
+import type { Fbq } from "@/lib/fpixel";
 
 declare global {
   interface Window {
-    dataLayer?: Record<string, any>[];
+    dataLayer?: Record<string, unknown>[];
+    fbq?: Fbq;
+    _fbq?: Fbq;
   }
 }

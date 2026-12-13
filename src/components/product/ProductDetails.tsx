@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -11,6 +11,7 @@ import ColorSwatches from "@/components/ui/ColorSwatches";
 import ProductMaterials from "@/components/ui/ProductMaterials";
 import { productMaterials } from "@/utils/materials";
 import { translations } from "@/utils/translations";
+import * as fpixel from "@/lib/fpixel";
 import GiftBoxPicker from "@/features/gift-box/GiftBoxPicker";
 import { boxCount, capBoxes, findGiftBox, type BoxCounts } from "@/features/gift-box/gift-boxes";
 
@@ -52,6 +53,22 @@ function ProductView({ product, initialColor }: { product: Product; initialColor
   const [pickedColor, setPickedColor] = useState(initialColor);
   const [quantity, setQuantity] = useState(1);
   const [pickedBoxes, setPickedBoxes] = useState<BoxCounts>({});
+
+  // ViewContent once per product page visit. The ref survives Strict Mode's effect replay, and catalog
+  // refreshes (new price or stock for the same product) don't count as another view.
+  const viewSent = useRef(false);
+  useEffect(() => {
+    if (viewSent.current) return;
+    viewSent.current = true;
+    fpixel.event("ViewContent", {
+      currency: fpixel.CURRENCY,
+      value: product.price,
+      content_ids: [product.id],
+      content_name: product.name,
+      content_category: product.category,
+      content_type: "product",
+    });
+  }, [product]);
 
   // Fall back to the first color if the picked one disappears in a catalog refresh
   const has = (name: string) => product.colors.some((c) => c.name === name);
