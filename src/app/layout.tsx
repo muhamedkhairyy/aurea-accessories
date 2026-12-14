@@ -18,12 +18,16 @@ const inter = Inter({
 const TIKTOK_PIXEL_ID = "DB960Q3C77UC7FTGLBQ0";
 const GTM_ID = "GTM-M5T8CNWX";
 
+// Child pages set only their own title; the template adds the brand name
 export const metadata: Metadata = {
-  title: "Aurèa Accessories | Luxury Stainless Steel Jewelry",
+  title: {
+    default: "Aurèa Accessories",
+    template: "%s | Aurèa Accessories",
+  },
   description: "Shop premium, waterproof, tarnish-free, and hypoallergenic stainless steel jewelry by Aurèa Accessories. Timeless luxury designed to last forever.",
   keywords: ["jewelry", "stainless steel accessories", "waterproof jewelry", "tarnish free", "hypoallergenic jewelry", "Aurea Accessories", "luxury jewelry", "rings", "necklaces", "bracelets"],
   openGraph: {
-    title: "Aurèa Accessories | Luxury Stainless Steel Jewelry",
+    title: "Aurèa Accessories",
     description: "Waterproof, tarnish-free, and hypoallergenic jewelry designed to last forever.",
     type: "website",
   }

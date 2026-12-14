@@ -10,9 +10,9 @@ type Props = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const product = (await loadCatalog())?.products.find((p) => p.id === id);
-  if (!product) return { title: "Aurèa Accessories" };
+  if (!product) return {}; // falls back to the root title, "Aurèa Accessories"
   return {
-    title: `${product.name} | Aurèa Accessories`,
+    title: product.name, // "<product> | Aurèa Accessories" via the root title template
     description: product.description,
     openGraph: { title: product.name, description: product.description, images: [product.image] },
   };
