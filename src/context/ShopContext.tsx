@@ -3,6 +3,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { fetchCatalog } from "@/utils/catalog";
 import * as fpixel from "@/lib/fpixel";
+import * as tiktok from "@/lib/tiktok";
+import { pushEcommerce } from "@/lib/tracking";
 import { fetchHero, type HeroContent } from "@/utils/hero";
 import { fetchCategoriesSection, type CategoriesSection } from "@/utils/categories-section";
 import { fetchReviewsSection, type ReviewsSection } from "@/utils/reviews-section";
@@ -316,25 +318,10 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
     });
     
     // Google Tag Manager - GA4 add_to_cart event
-    if (typeof window !== "undefined") {
-      window.dataLayer = window.dataLayer || [];
-      window.dataLayer.push({ ecommerce: null });
-      window.dataLayer.push({
-        event: "add_to_cart",
-        ecommerce: {
-          currency: "EGP",
-          value: product.price * quantity,
-          items: [
-            {
-              item_id: product.id,
-              item_name: product.name,
-              price: product.price,
-              quantity: quantity,
-            },
-          ],
-        },
-      });
-    }
+    pushEcommerce("add_to_cart", {
+      value: product.price * quantity,
+      items: [{ item_id: product.id, item_name: product.name, price: product.price, quantity }],
+    });
 
     fpixel.event("AddToCart", {
       currency: fpixel.CURRENCY,
@@ -344,6 +331,10 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
       content_category: product.category,
       content_type: "product",
       contents: [{ id: product.id, quantity, item_price: product.price }],
+    });
+    tiktok.track("AddToCart", {
+      value: product.price * quantity,
+      contents: [{ content_id: product.id, content_name: product.name, content_category: product.category, quantity, price: product.price }],
     });
 
     // Confirm with a toast that links to the cart page
@@ -403,15 +394,11 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
     if (customLineCount(cart) >= MAX_CUSTOM_LINES) return false;
     const lineId = newId();
     setCart((prev) => addCustomLine(prev, input, lineId));
-    if (typeof window !== "undefined") {
-      window.dataLayer = window.dataLayer || [];
-      window.dataLayer.push({ ecommerce: null });
-      window.dataLayer.push({
-        event: "add_to_cart",
-        ecommerce: { currency: "EGP", value: input.price, items: [{ item_id: `custom-${input.spec.kind}-necklace`, item_name: customTitle(input.spec, "en"), price: input.price, quantity: 1 }] },
-      });
-    }
     const customId = `custom-${input.spec.kind}-necklace`;
+    pushEcommerce("add_to_cart", {
+      value: input.price,
+      items: [{ item_id: customId, item_name: customTitle(input.spec, "en"), price: input.price, quantity: 1 }],
+    });
     fpixel.event("AddToCart", {
       currency: fpixel.CURRENCY,
       value: input.price,
@@ -420,6 +407,10 @@ export function ShopProvider({ children, initial }: { children: React.ReactNode;
       content_category: "custom",
       content_type: "product",
       contents: [{ id: customId, quantity: 1, item_price: input.price }],
+    });
+    tiktok.track("AddToCart", {
+      value: input.price,
+      contents: [{ content_id: customId, content_name: customTitle(input.spec, "en"), content_category: "custom", quantity: 1, price: input.price }],
     });
     // The toast shows the design photo and its name in the shopper's language
     setLastAdded({

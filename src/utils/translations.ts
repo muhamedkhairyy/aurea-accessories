@@ -217,6 +217,8 @@ export const translations = {
     cart_empty_desc: "Add pieces from our collection to begin your luxury shine journey.",
     cart_notice: (cairo: string, other: string, min: string) =>
       `Shipping: ${cairo} to Cairo & Giza, ${other} to other governorates. A transfer of at least ${min} confirms your order; the rest is paid on delivery.`,
+    cart_notice_cod: (cairo: string, other: string) =>
+      `Shipping: ${cairo} to Cairo & Giza, ${other} to other governorates. Pay cash on delivery.`,
 
     // Checkout form
     delivery_info_title: "Delivery Information",
@@ -266,6 +268,7 @@ export const translations = {
     order_received: "Order Received!",
     order_thanks: (name: string, id: string) => `Thank you, ${name}. Your order ${id} is registered.`,
     order_pending_verification: "We'll confirm it once we've verified your transfer",
+    order_cash_on_delivery: "Pay cash on delivery",
     delivery_details: "🚚 Delivery Details",
     address_label: "Address",
     phone_label: "Phone",
@@ -501,6 +504,8 @@ export const translations = {
     cart_empty_desc: "أضيفي قطعاً من مجموعتنا لتبدئي رحلة اللمعان الفاخر.",
     cart_notice: (cairo: string, other: string, min: string) =>
       `الشحن: ${cairo} للقاهرة والجيزة، و${other} لباقي المحافظات. يتم تأكيد طلبك بتحويل ${min} على الأقل، والباقي يُدفع عند الاستلام.`,
+    cart_notice_cod: (cairo: string, other: string) =>
+      `الشحن: ${cairo} للقاهرة والجيزة، و${other} لباقي المحافظات. الدفع كاش عند الاستلام.`,
 
     // Checkout form
     delivery_info_title: "بيانات التوصيل",
@@ -550,6 +555,7 @@ export const translations = {
     order_received: "تم استلام طلبك!",
     order_thanks: (name: string, id: string) => `شكراً يا ${name}. تم تسجيل طلبك رقم ${id}.`,
     order_pending_verification: "سنؤكد طلبك بعد مراجعة التحويل",
+    order_cash_on_delivery: "الدفع كاش عند الاستلام",
     delivery_details: "🚚 بيانات التوصيل",
     address_label: "العنوان",
     phone_label: "الموبايل",

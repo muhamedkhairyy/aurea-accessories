@@ -12,6 +12,7 @@ import ProductMaterials from "@/components/ui/ProductMaterials";
 import { productMaterials } from "@/utils/materials";
 import { translations } from "@/utils/translations";
 import * as fpixel from "@/lib/fpixel";
+import * as tiktok from "@/lib/tiktok";
 import GiftBoxPicker from "@/features/gift-box/GiftBoxPicker";
 import { boxCount, capBoxes, findGiftBox, type BoxCounts } from "@/features/gift-box/gift-boxes";
 
@@ -67,6 +68,10 @@ function ProductView({ product, initialColor }: { product: Product; initialColor
       content_name: product.name,
       content_category: product.category,
       content_type: "product",
+    });
+    tiktok.track("ViewContent", {
+      value: product.price,
+      contents: [{ content_id: product.id, content_name: product.name, content_category: product.category, quantity: 1, price: product.price }],
     });
   }, [product]);
 

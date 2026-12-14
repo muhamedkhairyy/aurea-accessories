@@ -13,6 +13,8 @@ export interface Governorate {
 export interface CheckoutConfig {
   governorates: Governorate[];
   minTransfer: number;
+  // Off: checkout is cash on delivery, with no transfer or screenshot (the dashboard's PAYMENT_PROOF_REQUIRED)
+  paymentProofRequired: boolean;
 }
 
 export const MIN_TRANSFER_EGP = 100;
@@ -52,14 +54,15 @@ export const DEFAULT_GOVERNORATES: Governorate[] = [
   g("south-sinai", "South Sinai", "جنوب سيناء"),
 ];
 
-export const DEFAULT_CHECKOUT_CONFIG: CheckoutConfig = { governorates: DEFAULT_GOVERNORATES, minTransfer: MIN_TRANSFER_EGP };
+export const DEFAULT_CHECKOUT_CONFIG: CheckoutConfig = { governorates: DEFAULT_GOVERNORATES, minTransfer: MIN_TRANSFER_EGP, paymentProofRequired: false };
 
 export async function fetchCheckoutConfig(): Promise<CheckoutConfig> {
   const res = await fetch(`${DASHBOARD_API_URL}/api/checkout/config`, { cache: "no-store" });
   if (!res.ok) throw new Error(`Checkout config request failed (${res.status})`);
-  const data: CheckoutConfig = await res.json();
+  const data: Partial<CheckoutConfig> & Pick<CheckoutConfig, "governorates" | "minTransfer"> = await res.json();
   if (!Array.isArray(data.governorates) || data.governorates.length === 0) throw new Error("Checkout config has no governorates");
-  return data;
+  // A dashboard that doesn't say still requires the screenshot
+  return { ...data, paymentProofRequired: data.paymentProofRequired ?? true };
 }
 
 // null until a governorate is picked
@@ -165,6 +168,8 @@ export function validateCheckout(
   if (shippingFeeFor(config, form.governorate) === null) errors.governorate = ar ? "اختاري المحافظة" : "Select your governorate";
   if (!form.city.trim()) errors.city = ar ? "اكتبي المدينة أو المنطقة" : "Enter your city or area";
   if (form.address.trim().length < 5) errors.address = ar ? "اكتبي العنوان بالتفصيل" : "Enter your full address";
+
+  if (!config.paymentProofRequired) return errors; // cash on delivery: nothing to transfer
 
   const amount = Number(form.transferAmount);
   if (!form.transferAmount.trim() || !Number.isFinite(amount)) errors.transferAmount = ar ? "اكتبي المبلغ الذي حوّلتِه" : "Enter the amount you transferred";

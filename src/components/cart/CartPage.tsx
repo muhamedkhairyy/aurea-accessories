@@ -22,6 +22,7 @@ import PaymentProofUpload from "@/components/cart/PaymentProofUpload";
 import ProductMaterials from "@/components/ui/ProductMaterials";
 import { translations } from "@/utils/translations";
 import * as fpixel from "@/lib/fpixel";
+import * as tiktok from "@/lib/tiktok";
 import type { CartItem } from "@/context/ShopContext";
 import { localizeServerError } from "@/utils/checkout";
 import { customCharmLabels, customDetails, customTitle } from "@/features/custom-necklace/cart";
@@ -52,6 +53,15 @@ const pixelContents = (cart: CartItem[]): fpixel.PixelContent[] =>
     id: item.custom ? `custom-${item.custom.spec.kind}-necklace` : item.product.id,
     quantity: item.quantity,
     item_price: item.product.price,
+  }));
+
+// Bag lines as TikTok Pixel contents (same ids as Meta and GTM)
+const tiktokContents = (cart: CartItem[]): tiktok.EventInput["contents"] =>
+  cart.map((item) => ({
+    content_id: item.custom ? `custom-${item.custom.spec.kind}-necklace` : item.product.id,
+    content_name: item.product.name,
+    quantity: item.quantity,
+    price: item.product.price,
   }));
 
 const pixelCart = (cart: CartItem[]) => {
@@ -114,6 +124,8 @@ export default function CartPage() {
     if (customPricingLive) repriceCustom((spec) => priceDesign(spec, customPricing).total);
   }, [customPricing, customPricingLive, repriceCustom]);
 
+  // Off: cash on delivery, so the transfer and screenshot step is hidden and nothing is sent for it
+  const proofRequired = config.paymentProofRequired;
   const shippingFee = shippingFeeFor(config, formData.governorate);
   const total = cartTotal + (shippingFee ?? 0);
   const transfer = Number(formData.transferAmount);
@@ -132,7 +144,7 @@ export default function CartPage() {
     if (checkoutStep === "loading") return;
     setShowErrors(true);
     setCheckoutError("");
-    if (!isValid || shippingFee === null || !paymentProof) {
+    if (!isValid || shippingFee === null || (proofRequired && !paymentProof)) {
       // Bring the first problem into view
       requestAnimationFrame(() => document.querySelector<HTMLElement>("[aria-invalid='true']")?.focus());
       return;
@@ -157,8 +169,7 @@ export default function CartPage() {
           },
           items: cart.map((item) => orderItem(item, previewUrls)),
           shippingFee,
-          transferAmount: transfer,
-          paymentProof: paymentProof.dataUrl,
+          ...(proofRequired && paymentProof && { transferAmount: transfer, paymentProof: paymentProof.dataUrl }),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -178,12 +189,21 @@ export default function CartPage() {
 
     // The dashboard's total (items, gift boxes and shipping) is what the order is worth; once per order id
     fpixel.purchase(order.id, { currency: fpixel.CURRENCY, value: order.total, ...pixelCart(cart) });
+    void tiktok.completeOrder(order.id, { value: order.total, contents: tiktokContents(cart) }, formData.phone);
 
     refreshProducts(); // stock just went down
     setPlacedOrder(order);
     clearCart();
     setCheckoutStep("success");
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Attaching the transfer screenshot is when the shopper adds payment info
+  const handleProofChange = (proof: PaymentProof | null) => {
+    setPaymentProof(proof);
+    if (!proof) return;
+    void tiktok.identify(formData.phone);
+    tiktok.track("AddPaymentInfo", { value: total, contents: tiktokContents(cart) });
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -211,8 +231,8 @@ export default function CartPage() {
         <h1 className="font-serif text-3xl font-bold">{t.order_received}</h1>
         <p className="mt-2 text-sm text-[#71717A]">{t.order_thanks(formData.name, placedOrder.id)}</p>
         <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#C9A227]/10 px-3 py-1 text-xs font-semibold text-[#8a6d12]">
-          <Clock className="h-3.5 w-3.5" />
-          {t.order_pending_verification}
+          {placedOrder.payment.transferAmount > 0 ? <Clock className="h-3.5 w-3.5" /> : <Truck className="h-3.5 w-3.5" />}
+          {placedOrder.payment.transferAmount > 0 ? t.order_pending_verification : t.order_cash_on_delivery}
         </p>
         <div className="mt-6 w-full space-y-1.5 rounded-xl border border-[#C9A227]/20 bg-white p-5 text-start text-sm text-[#71717A]">
           <p className="mb-2 font-semibold text-[#111111]">{t.delivery_details}</p>
@@ -222,7 +242,9 @@ export default function CartPage() {
             <p className="flex justify-between"><span>{t.subtotal}</span><span className="text-[#111111]">{formatPrice(placedOrder.subtotal, language)}</span></p>
             <p className="flex justify-between"><span>{t.shipping}</span><span className="text-[#111111]">{formatPrice(placedOrder.shippingFee, language)}</span></p>
             <p className="flex justify-between font-bold text-[#111111]"><span>{t.total}</span><span>{formatPrice(placedOrder.total, language)}</span></p>
-            <p className="flex justify-between"><span>{t.transferred}</span><span className="text-[#111111]">{formatPrice(placedOrder.payment.transferAmount, language)}</span></p>
+            {placedOrder.payment.transferAmount > 0 && (
+              <p className="flex justify-between"><span>{t.transferred}</span><span className="text-[#111111]">{formatPrice(placedOrder.payment.transferAmount, language)}</span></p>
+            )}
             <p className="flex justify-between"><span>{t.due_on_delivery}</span><span className="font-semibold text-[#111111]">{formatPrice(Math.max(placedOrder.total - placedOrder.payment.transferAmount, 0), language)}</span></p>
           </div>
           <p className="mt-2 text-[#C9A227]">{t.estimated_delivery}</p>
@@ -285,7 +307,9 @@ export default function CartPage() {
               <div className="flex items-start gap-2 rounded-xl border border-[#C9A227]/10 bg-white p-4 text-xs">
                 <Truck className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#C9A227]" />
                 <span className="font-medium">
-                  {t.cart_notice(formatPrice(feeFor("cairo"), language), formatPrice(feeFor("alexandria"), language), formatPrice(config.minTransfer, language))}
+                  {proofRequired
+                    ? t.cart_notice(formatPrice(feeFor("cairo"), language), formatPrice(feeFor("alexandria"), language), formatPrice(config.minTransfer, language))
+                    : t.cart_notice_cod(formatPrice(feeFor("cairo"), language), formatPrice(feeFor("alexandria"), language))}
                 </span>
               </div>
 
@@ -495,46 +519,48 @@ export default function CartPage() {
                   )}
                 </section>
 
-                {/* 2. Payment proof */}
-                <section className="border-t border-[#F5F5F5] pt-8">
-                  <h2 className="font-serif text-xl font-semibold">{t.payment_proof_title}</h2>
-                  <div className="mt-3 space-y-2 rounded-lg border border-[#C9A227]/20 bg-[#F8F5F2] p-4 text-xs text-[#71717A]">
-                    <p className="flex items-center gap-2 font-semibold text-[#111111]">
-                      <Landmark className="h-4 w-4 text-[#C9A227]" />
-                      {t.proof_required_notice}
-                    </p>
-                    <p>{t.proof_instructions(formatPrice(config.minTransfer, language))}</p>
-                    {PAYMENT_ACCOUNTS.length > 0 ? (
-                      <ul className="space-y-1 pt-1">
-                        {PAYMENT_ACCOUNTS.map((a) => (
-                          <li key={a.label.en}>
-                            {a.label[language]}: <strong className="select-all text-[#111111]" dir="ltr">{a.value}</strong>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p>{t.transfer_contact}</p>
-                    )}
-                  </div>
-
-                  <div className="mt-5 grid grid-cols-1 gap-4">
-                    <div className="sm:max-w-xs">
-                      <label htmlFor="checkout-transferAmount" className={labelClass}>{t.label_transfer}</label>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        min={config.minTransfer}
-                        max={total || undefined}
-                        step="any"
-                        placeholder={t.ph_transfer(config.minTransfer)}
-                        dir="ltr"
-                        {...field("transferAmount")}
-                      />
-                      <FieldError id="checkout-transferAmount-error" message={visibleErrors.transferAmount} />
+                {/* 2. Payment proof (hidden for cash on delivery) */}
+                {proofRequired && (
+                  <section className="border-t border-[#F5F5F5] pt-8">
+                    <h2 className="font-serif text-xl font-semibold">{t.payment_proof_title}</h2>
+                    <div className="mt-3 space-y-2 rounded-lg border border-[#C9A227]/20 bg-[#F8F5F2] p-4 text-xs text-[#71717A]">
+                      <p className="flex items-center gap-2 font-semibold text-[#111111]">
+                        <Landmark className="h-4 w-4 text-[#C9A227]" />
+                        {t.proof_required_notice}
+                      </p>
+                      <p>{t.proof_instructions(formatPrice(config.minTransfer, language))}</p>
+                      {PAYMENT_ACCOUNTS.length > 0 ? (
+                        <ul className="space-y-1 pt-1">
+                          {PAYMENT_ACCOUNTS.map((a) => (
+                            <li key={a.label.en}>
+                              {a.label[language]}: <strong className="select-all text-[#111111]" dir="ltr">{a.value}</strong>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p>{t.transfer_contact}</p>
+                      )}
                     </div>
-                    <PaymentProofUpload value={paymentProof} onChange={setPaymentProof} error={visibleErrors.paymentProof} disabled={busy} language={language} />
-                  </div>
-                </section>
+
+                    <div className="mt-5 grid grid-cols-1 gap-4">
+                      <div className="sm:max-w-xs">
+                        <label htmlFor="checkout-transferAmount" className={labelClass}>{t.label_transfer}</label>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={config.minTransfer}
+                          max={total || undefined}
+                          step="any"
+                          placeholder={t.ph_transfer(config.minTransfer)}
+                          dir="ltr"
+                          {...field("transferAmount")}
+                        />
+                        <FieldError id="checkout-transferAmount-error" message={visibleErrors.transferAmount} />
+                      </div>
+                      <PaymentProofUpload value={paymentProof} onChange={handleProofChange} error={visibleErrors.paymentProof} disabled={busy} language={language} />
+                    </div>
+                  </section>
+                )}
 
                 {checkoutError && (
                   <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
@@ -595,7 +621,14 @@ export default function CartPage() {
                 <dd>{shippingFee !== null ? formatPrice(total, language) : t.total_plus_shipping(formatPrice(cartTotal, language))}</dd>
               </div>
 
-              {checkoutStep !== "idle" && (
+              {checkoutStep !== "idle" && !proofRequired && shippingFee !== null && (
+                <div className="flex justify-between border-t border-[#F5F5F5] pt-3">
+                  <dt>{t.due_on_delivery}</dt>
+                  <dd className="font-semibold text-[#111111]">{formatPrice(total, language)}</dd>
+                </div>
+              )}
+
+              {checkoutStep !== "idle" && proofRequired && (
                 <>
                   <div className="flex justify-between border-t border-[#F5F5F5] pt-3">
                     <dt>{t.transfer_amount}</dt>
@@ -629,6 +662,7 @@ export default function CartPage() {
                 type="button"
                 onClick={() => {
                   fpixel.event("InitiateCheckout", { currency: fpixel.CURRENCY, value: cartTotal, ...pixelCart(cart) });
+                  tiktok.track("InitiateCheckout", { value: cartTotal, contents: tiktokContents(cart) });
                   setCheckoutStep("form");
                 }}
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-[#111111] py-3.5 text-sm font-semibold tracking-wide text-white shadow-lg transition-all hover:bg-[#C9A227]"
