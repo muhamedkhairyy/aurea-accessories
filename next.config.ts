@@ -15,7 +15,18 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "images.unsplash.com",
       },
-      // Photos uploaded from the dashboard (Vercel Blob)
+      // Photos uploaded from the dashboard: Cloudflare R2 (the store's public bucket URL, and any other r2.dev bucket)
+      {
+        protocol: "https",
+        hostname: "pub-dbbbbb1b2f3c424cac1018f8003391a4.r2.dev",
+        pathname: "/uploads/**",
+      },
+      {
+        protocol: "https",
+        hostname: "*.r2.dev",
+        pathname: "/uploads/**",
+      },
+      // Older uploads still linked on Vercel Blob
       {
         protocol: "https",
         hostname: "*.public.blob.vercel-storage.com",
@@ -23,7 +34,7 @@ const nextConfig: NextConfig = {
       },
     ],
     // Uploaded photos get a new random name when replaced, so resized copies can stay cached for a month
-    // instead of the default 4 hours; this keeps reads from the Blob store to a minimum
+    // instead of the default 4 hours; this keeps reads from the photo storage to a minimum
     minimumCacheTTL: 2678400,
   },
 };

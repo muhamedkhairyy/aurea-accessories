@@ -13,10 +13,11 @@ export function resolveImage(src: string | undefined): string {
   return src;
 }
 
-// Photos uploaded from the dashboard live on Vercel Blob. Next.js resizes and caches them, so a visitor downloads a small
-// WebP/AVIF at the size shown instead of the full original from Blob (which used up the Blob store's transfer quota).
-const BLOB_PHOTO = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/uploads\//;
-export const isOptimizable = (src: string) => src.startsWith("https://images.unsplash.com/") || BLOB_PHOTO.test(src);
+// Photos uploaded from the dashboard live on Cloudflare R2 (older ones on Vercel Blob). Next.js resizes and caches them,
+// so a visitor downloads a small WebP/AVIF at the size shown instead of the full original (the full originals used up
+// the Blob store's transfer quota). These hosts must match images.remotePatterns in next.config.ts.
+const UPLOADED_PHOTO = /^https:\/\/[a-z0-9-]+\.(r2\.dev|public\.blob\.vercel-storage\.com)\/uploads\//;
+export const isOptimizable = (src: string) => src.startsWith("https://images.unsplash.com/") || UPLOADED_PHOTO.test(src);
 export function formatPrice(amount: number, language: "en" | "ar"): string {
   const n = amount.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   return language === "ar" ? `${n} ج.م` : `EGP ${n}`;
