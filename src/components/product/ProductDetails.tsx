@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import Image from "@/components/ui/SafeImage";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronRight, Heart, Minus, Plus, ShoppingBag, Star, Truck, ShieldCheck, Droplets, Sparkles } from "lucide-react";
 import { useShop, type Product } from "@/context/ShopContext";

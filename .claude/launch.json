@@ -20,6 +20,17 @@
         "dev"
       ],
       "port": 3000
+    },
+    {
+      "name": "dev-live-dashboard",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "NEXT_PUBLIC_DASHBOARD_API_URL=https://admin.aureaaccessories.com",
+        "npm",
+        "run",
+        "dev"
+      ],
+      "port": 3000
     }
   ]
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from "@/components/ui/SafeImage";
 import { Gift, Minus, Plus } from "lucide-react";
 import { formatPrice } from "@/utils/catalog";
 import { boxCount, boxImageOptimizable, type BoxCounts, type GiftBoxConfig } from "./gift-boxes";

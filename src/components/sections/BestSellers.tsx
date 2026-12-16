@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useShop, Product } from "@/context/ShopContext";
 import { Star, Heart, Eye, ShoppingBag, SlidersHorizontal, Search, RefreshCw } from "lucide-react";
-import Image from "next/image";
+import Image from "@/components/ui/SafeImage";
 import Link from "next/link";
 import { translations } from "@/utils/translations";
 import { optionLabel, colorImage, discountPercent, formatPrice, isOptimizable } from "@/utils/catalog";

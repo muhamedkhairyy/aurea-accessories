@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useShop } from "@/context/ShopContext";
 import { ShoppingBag, Star, Zap } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import Image from "next/image";
+import Image from "@/components/ui/SafeImage";
 import { colorImage, discountPercent, formatPrice, isOptimizable } from "@/utils/catalog";
 import ColorSwatches from "@/components/ui/ColorSwatches";
 

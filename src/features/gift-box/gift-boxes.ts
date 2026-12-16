@@ -2,7 +2,7 @@
 // offered, their photos and their price (aurea-dashboard/src/gift-boxes.js) and re-prices every box when an order is placed.
 // The four original photos ship with the storefront in public/box; boxes added later are uploaded from the dashboard.
 import type { CartItem } from "@/context/ShopContext";
-import { DASHBOARD_API_URL, resolveImage } from "@/utils/catalog";
+import { DASHBOARD_API_URL, isOptimizable, resolveImage } from "@/utils/catalog";
 
 export interface GiftBox {
   key: string;
@@ -26,7 +26,7 @@ export async function fetchGiftBoxes(): Promise<GiftBoxConfig> {
 }
 
 // next/image only resizes the storefront's own photos; uploaded ones are shown as they are
-export const boxImageOptimizable = (src: string) => src.startsWith("/");
+export const boxImageOptimizable = (src: string) => src.startsWith("/") || isOptimizable(src);
 
 export const findGiftBox = (config: GiftBoxConfig | null, key: string | undefined) =>
   key ? config?.boxes.find((b) => b.key === key) ?? null : null;

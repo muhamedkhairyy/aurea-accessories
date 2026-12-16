@@ -2,7 +2,7 @@
 
 import React, { useRef } from "react";
 import { Star, ShieldCheck, ArrowLeft, ArrowRight } from "lucide-react";
-import Image from "next/image";
+import Image from "@/components/ui/SafeImage";
 import { useShop } from "@/context/ShopContext";
 import { translations } from "@/utils/translations";
 

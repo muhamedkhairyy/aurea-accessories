@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useShop } from "@/context/ShopContext";
 import { CheckCircle, ShoppingBag } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import Image from "next/image";
+import Image from "@/components/ui/SafeImage";
 import { isOptimizable } from "@/utils/catalog";
 
 interface PurchaseNotification {

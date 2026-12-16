@@ -3,7 +3,7 @@
 import React, { useRef } from "react";
 import { useShop } from "@/context/ShopContext";
 import { ArrowLeft, ArrowRight, ArrowRightCircle } from "lucide-react";
-import Image from "next/image";
+import Image from "@/components/ui/SafeImage";
 import { translations } from "@/utils/translations";
 
 interface CollectionCard {

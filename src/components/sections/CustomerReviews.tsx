@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/ui/SafeImage";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, Expand, MessageCircleHeart, Quote, ShieldCheck, Star, X } from "lucide-react";
 import { useShop } from "@/context/ShopContext";

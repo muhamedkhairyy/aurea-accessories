@@ -3,7 +3,7 @@
 import React from "react";
 import { useShop } from "@/context/ShopContext";
 import { ArrowRight } from "lucide-react";
-import Image from "next/image";
+import Image from "@/components/ui/SafeImage";
 import { isOptimizable, resolveImage } from "@/utils/catalog";
 import type { CardLink, CategoriesSection } from "@/utils/categories-section";
 

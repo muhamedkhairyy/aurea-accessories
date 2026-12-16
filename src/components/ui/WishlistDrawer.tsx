@@ -4,7 +4,7 @@ import React from "react";
 import { useShop } from "@/context/ShopContext";
 import { X, Heart, ShoppingBag, Trash2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import Image from "next/image";
+import Image from "@/components/ui/SafeImage";
 import { formatPrice, isOptimizable } from "@/utils/catalog";
 import { translations } from "@/utils/translations";
 import type { Product } from "@/context/ShopContext";

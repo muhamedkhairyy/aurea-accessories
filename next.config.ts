@@ -15,7 +15,16 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "images.unsplash.com",
       },
+      // Photos uploaded from the dashboard (Vercel Blob)
+      {
+        protocol: "https",
+        hostname: "*.public.blob.vercel-storage.com",
+        pathname: "/uploads/**",
+      },
     ],
+    // Uploaded photos get a new random name when replaced, so resized copies can stay cached for a month
+    // instead of the default 4 hours; this keeps reads from the Blob store to a minimum
+    minimumCacheTTL: 2678400,
   },
 };
 
