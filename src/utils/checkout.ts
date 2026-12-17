@@ -145,6 +145,7 @@ export async function preparePaymentProof(file: File, lang: Lang): Promise<Payme
 export interface CheckoutForm {
   name: string;
   phone: string;
+  altPhone: string;
   governorate: string;
   city: string;
   address: string;
@@ -165,6 +166,7 @@ export function validateCheckout(
   const errors: CheckoutErrors = {};
   if (form.name.trim().length < 2) errors.name = ar ? "اكتبي اسمك بالكامل" : "Enter your full name";
   if (!EG_MOBILE.test(form.phone.replace(/[\s-]/g, ""))) errors.phone = ar ? "اكتبي رقم موبايل مصري صحيح" : "Enter a valid Egyptian mobile number";
+  if (form.altPhone.trim() && !EG_MOBILE.test(form.altPhone.replace(/[\s-]/g, ""))) errors.altPhone = ar ? "اكتبي رقم موبايل مصري صحيح أو سيبيه فاضي" : "Enter a valid Egyptian mobile number or leave it empty";
   if (shippingFeeFor(config, form.governorate) === null) errors.governorate = ar ? "اختاري المحافظة" : "Select your governorate";
   if (!form.city.trim()) errors.city = ar ? "اكتبي المدينة أو المنطقة" : "Enter your city or area";
   if (form.address.trim().length < 5) errors.address = ar ? "اكتبي العنوان بالتفصيل" : "Enter your full address";
@@ -187,6 +189,7 @@ export function validateCheckout(
 const SERVER_MESSAGES_AR: [RegExp, (...m: string[]) => string][] = [
   [/^Customer name, phone, address and city are required$/, () => "الاسم ورقم الموبايل والعنوان والمدينة مطلوبة"],
   [/^Enter a valid Egyptian mobile number$/, () => "اكتبي رقم موبايل مصري صحيح"],
+  [/^Enter a valid alternate mobile number$/, () => "اكتبي رقم موبايل بديل صحيح"],
   [/^Select your governorate$/, () => "اختاري المحافظة"],
   [/^Order must contain at least one item$/, () => "سلتك فارغة"],
   [/^Upload a screenshot of your payment$/, () => "ارفعي صورة إيصال التحويل"],

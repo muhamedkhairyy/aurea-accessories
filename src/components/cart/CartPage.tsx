@@ -36,7 +36,7 @@ const inputClass =
 const fieldClass = (error?: string) => `${inputClass} ${error ? "border-red-300" : "border-[#E4E4E7]"}`;
 const labelClass = "mb-1 block text-xs font-semibold uppercase tracking-wider text-[#71717A]";
 
-const EMPTY_FORM: CheckoutForm = { name: "", phone: "", governorate: "", city: "", address: "", transferAmount: "" };
+const EMPTY_FORM: CheckoutForm = { name: "", phone: "", altPhone: "", governorate: "", city: "", address: "", transferAmount: "" };
 
 // What the dashboard sends back for a placed order (the fields shown on the confirmation)
 interface PlacedOrder {
@@ -163,6 +163,7 @@ export default function CartPage() {
           customer: {
             name: formData.name.trim(),
             phone: formData.phone.trim(),
+            altPhone: formData.altPhone.trim(),
             governorate: formData.governorate,
             city: formData.city.trim(),
             address: formData.address.trim(),
@@ -238,6 +239,7 @@ export default function CartPage() {
           <p className="mb-2 font-semibold text-[#111111]">{t.delivery_details}</p>
           <p>{t.address_label}: {[formData.address, formData.city, governorateName(formData.governorate)].join(ar ? "، " : ", ")}</p>
           <p>{t.phone_label}: <span dir="ltr">{formData.phone}</span></p>
+          {formData.altPhone.trim() && <p>{t.alt_phone_label}: <span dir="ltr">{formData.altPhone}</span></p>}
           <div className="mt-3 space-y-1 border-t border-[#F5F5F5] pt-3">
             <p className="flex justify-between"><span>{t.subtotal}</span><span className="text-[#111111]">{formatPrice(placedOrder.subtotal, language)}</span></p>
             <p className="flex justify-between"><span>{t.shipping}</span><span className="text-[#111111]">{formatPrice(placedOrder.shippingFee, language)}</span></p>
@@ -486,6 +488,11 @@ export default function CartPage() {
                       <label htmlFor="checkout-phone" className={labelClass}>{t.label_phone}</label>
                       <input type="tel" autoComplete="tel" inputMode="tel" placeholder={t.ph_phone} dir="ltr" {...field("phone")} />
                       <FieldError id="checkout-phone-error" message={visibleErrors.phone} />
+                    </div>
+                    <div>
+                      <label htmlFor="checkout-altPhone" className={labelClass}>{t.label_alt_phone}</label>
+                      <input type="tel" autoComplete="tel" inputMode="tel" placeholder={t.ph_alt_phone} dir="ltr" {...field("altPhone")} />
+                      <FieldError id="checkout-altPhone-error" message={visibleErrors.altPhone} />
                     </div>
                     <div>
                       <label htmlFor="checkout-governorate" className={labelClass}>{t.label_governorate}</label>
